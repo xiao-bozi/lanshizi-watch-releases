@@ -1,0 +1,34 @@
+name: Publish signed APK
+on:
+  push:
+    branches: [release-upload]
+    paths: ['.release/**']
+permissions:
+  contents: write
+concurrency:
+  group: release-upload
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify package
+        shell: bash
+        run: |
+          mkdir -p dist
+          base64 --decode .release/lanshizi-watch-0.36-release.apk.b64 > dist/lanshizi-watch-0.36-release.apk
+          cp .release/SHA256SUMS dist/SHA256SUMS
+          cp release-certificate.pem dist/release-certificate.pem
+          cd dist
+          sha256sum --check SHA256SUMS
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v0.36 --draft --target main --title "烂柿子小说 0.36" --notes-file releases/0.36.md
+          gh release upload v0.36 dist/lanshizi-watch-0.36-release.apk dist/SHA256SUMS dist/release-certificate.pem
+          gh release edit v0.36 --draft=false --latest
